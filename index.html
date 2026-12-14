@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OBSERVATORIO GLOBAL | Monitor Imparcial de Conflictos y Verificación</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Leaflet CSS & JS para el mapa interactivo -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <!-- Google Fonts: Inter & JetBrains Mono para estética de inteligencia de datos -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            900: '#0f172a',
+                            950: '#090d16',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Estilos personalizados para scrollbar y controles del mapa */
+        body {
+            background-color: #090d16;
+            color: #e2e8f0;
+            overflow: hidden;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155; 
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569; 
+        }
+
+        /* Leaflet Dark Theme Overrides */
+        .leaflet-container {
+            background-color: #090d16 !important;
+            font-family: 'Inter', sans-serif !important;
+        }
+        .leaflet-control-attribution {
+            background: rgba(15, 23, 42, 0.8) !important;
+            color: #64748b !important;
+            font-size: 10px !important;
+            backdrop-filter: blur(4px);
+        }
+        .leaflet-control-attribution a {
+            color: #94a3b8 !important;
+        }
+        .leaflet-control-zoom {
+            border: 1px solid #1e293b !important;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5) !important;
+        }
+        .leaflet-control-zoom a {
+            background-color: #0f172a !important;
+            color: #e2e8f0 !important;
+            border-bottom: 1px solid #1e293b !important;
+        }
+        .leaflet-control-zoom a:hover {
+            background-color: #1e293b !important;
+            color: #38bdf8 !important;
+        }
+
+        /* Marcadores pulsantes personalizados */
+        .custom-marker {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .marker-pin {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 2px solid #090d16;
+            position: relative;
+            z-index: 2;
+            transition: transform 0.2s ease;
+        }
+        .custom-marker:hover .marker-pin {
+            transform: scale(1.3);
+        }
+        .marker-pulse {
+            position: absolute;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            opacity: 0.4;
+            z-index: 1;
+            animation: pulse-ring 2.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.4); opacity: 0.8; }
+            80%, 100% { transform: scale(1.3); opacity: 0; }
+        }
+
+        /* Tooltip personalizado de Leaflet */
+        .custom-tooltip {
+            background-color: rgba(15, 23, 42, 0.95) !important;
+            border: 1px solid #334155 !important;
+            color: #f8fafc !important;
+            border-radius: 8px !important;
+            padding: 8px 12px !important;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5) !important;
+            backdrop-filter: blur(8px);
+        }
+        .leaflet-tooltip-top:before {
+            border-top-color: #334155 !important;
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen w-screen select-none">
+
+    <!-- HEADER / BARRA SUPERIOR -->
+    <header class="h-16 bg-slate-900/95 border-b border-slate-800 px-4 lg:px-6 flex items-center justify-between z-30 shrink-0 backdrop-blur-md">
+        <!-- Logo y Título -->
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400">
+                <i data-lucide="globe-2" class="w-5 h-5"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-bold text-slate-100 tracking-tight text-sm sm:text-base">OBSERVATORIO GEOPOLÍTICO</h1>
+                    <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        VERIFICADO • SIN SESGO
+                    </span>
+                </div>
+                <p class="text-[11px] text-slate-400 hidden md:block">Monitor de conflictos internacionales, contexto objetivo y verificación contra desinformación</p>
+            </div>
+        </div>
+
+        <!-- Controles Globales y Estadísticas Rápidas -->
+        <div class="flex items-center gap-2 sm:gap-4">
+            <div class="hidden xl:flex items-center gap-4 text-xs font-mono text-slate-400 border-r border-slate-800 pr-4">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                    <span>Crítico: <strong class="text-slate-200" id="stat-critical">0</strong></span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span>Alto: <strong class="text-slate-200" id="stat-high">0</strong></span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+                    <span>Tensión: <strong class="text-slate-200" id="stat-medium">0</strong></span>
+                </div>
+            </div>
+
+            <!-- Botón Resetear Vista -->
+            <button onclick="resetMapView()" title="Centrar Mapa Mundial" class="p-2 sm:px-3 sm:py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition border border-slate-700">
+                <i data-lucide="compass" class="w-4 h-4 text-sky-400"></i>
+                <span class="hidden sm:inline">Vista Global</span>
+            </button>
+
+            <!-- Botón Metodología y Neutralidad -->
+            <button onclick="toggleModal('methodology-modal', true)" class="px-3 py-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 border border-sky-500/30 text-xs font-medium flex items-center gap-1.5 transition">
+                <i data-lucide="shield-check" class="w-4 h-4"></i>
+                <span>Metodología Imparcial</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <main class="flex-1 flex relative overflow-hidden">
+
+        <!-- PANEL IZQUIERDO: BÚSQUEDA, FILTROS Y LISTA DE CONFLICTOS -->
+        <aside id="left-sidebar" class="w-full sm:w-80 lg:w-96 bg-slate-900/95 border-r border-slate-800 flex flex-col z-20 transition-transform duration-300 absolute sm:relative h-full backdrop-blur-md">
+            
+            <!-- Buscador y Filtros -->
+            <div class="p-4 border-b border-slate-800 space-y-3 shrink-0">
+                <!-- Input Búsqueda -->
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="search-input" placeholder="Buscar país, región o tema (ej. Ucrania, agua, elecciones)..." 
+                        class="w-full bg-slate-950 border border-slate-700/80 rounded-lg pl-9 pr-8 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-sky-500 transition">
+                    <button id="clear-search" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+
+                <!-- Filtros por Categoría -->
+                <div>
+                    <label class="text-[10px] font-mono uppercase tracking-wider text-slate-400 block mb-1.5">Tipo de Situación</label>
+                    <div class="flex flex-wrap gap-1.5" id="category-filters">
+                        <button data-cat="all" class="filter-cat-btn active px-2.5 py-1 rounded-md text-[11px] font-medium bg-sky-500 text-slate-950 transition">Todos</button>
+                        <button data-cat="Conflicto Armado" class="filter-cat-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Conflicto Armado</button>
+                        <button data-cat="Crisis Humanitaria" class="filter-cat-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Crisis Humanitaria</button>
+                        <button data-cat="Tensión Geopolítica" class="filter-cat-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Tensión Geopolítica</button>
+                        <button data-cat="Inestabilidad Política" class="filter-cat-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Inestabilidad Política</button>
+                    </div>
+                </div>
+
+                <!-- Filtro por Intensidad -->
+                <div class="flex items-center justify-between pt-1">
+                    <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Nivel de Intensidad:</span>
+                    <select id="intensity-filter" class="bg-slate-950 border border-slate-700 rounded-md px-2 py-1 text-xs text-slate-300 focus:outline-none focus:border-sky-500">
+                        <option value="all">Todos los niveles</option>
+                        <option value="Crítico">🔴 Crítico (Guerra / Emergencia)</option>
+                        <option value="Alto">🟠 Alto (Escalada / Crisis Severa)</option>
+                        <option value="Moderado">🔵 Moderado (Tensión Diplomática)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Contador de resultados -->
+            <div class="px-4 py-2 bg-slate-950/60 border-b border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 shrink-0">
+                <span>Mostrando <strong id="results-count" class="text-slate-200">0</strong> regiones monitoreadas</span>
+                <span class="font-mono text-[10px] text-slate-500">ACT: DIC 2026</span>
+            </div>
+
+            <!-- Lista Scrolleable de Conflictos -->
+            <div id="conflicts-list" class="flex-1 overflow-y-auto p-3 space-y-2.5">
+                <!-- Se llena dinámicamente vía JS -->
+            </div>
+        </aside>
+
+        <!-- BOTÓN FLOTANTE MÓVIL PARA MOSTRAR/OCULTAR LISTA -->
+        <button id="mobile-toggle-list" onclick="toggleLeftSidebar()" class="sm:hidden absolute bottom-6 left-4 z-30 bg-slate-900 border border-slate-700 text-slate-200 px-3.5 py-2.5 rounded-full shadow-xl flex items-center gap-2 text-xs font-medium">
+            <i data-lucide="list-filter" class="w-4 h-4 text-sky-400"></i>
+            <span id="mobile-toggle-text">Ver Lista</span>
+        </button>
+
+        <!-- ÁREA CENTRAL: MAPA INTERACTIVO -->
+        <div class="flex-1 relative h-full w-full bg-slate-950">
+            <div id="map" class="w-full h-full z-10"></div>
+
+            <!-- Leyenda Flotante del Mapa -->
+            <div class="hidden md:block absolute bottom-6 left-6 z-20 bg-slate-900/90 border border-slate-800 rounded-xl p-3 backdrop-blur-md shadow-xl max-w-xs">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
+                    <i data-lucide="info" class="w-3.5 h-3.5 text-sky-400"></i>
+                    <span>Indicadores de Intensidad</span>
+                </div>
+                <div class="space-y-1.5 text-xs">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-rose-500 border border-slate-950 inline-block"></span>
+                        <span class="text-slate-300">Crítico: Hostilidades activas / Crisis aguda</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-amber-500 border border-slate-950 inline-block"></span>
+                        <span class="text-slate-300">Alto: Enfrentamientos focalizados / Inestabilidad</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-sky-500 border border-slate-950 inline-block"></span>
+                        <span class="text-slate-300">Moderado: Disputa territorial / Tensión política</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PANEL DERECHO: ANÁLISIS IMPARCIAL Y FACT-CHECKING (DRAWER DESLIZABLE) -->
+        <section id="detail-panel" class="w-full md:w-[500px] lg:w-[560px] bg-slate-900 border-l border-slate-800 h-full absolute right-0 top-0 z-30 transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col shadow-2xl">
+            <!-- Header del Panel de Detalle -->
+            <div class="p-4 sm:p-5 border-b border-slate-800 bg-slate-900/95 flex items-start justify-between gap-4 shrink-0">
+                <div>
+                    <div class="flex items-center gap-2 mb-1.5" id="detail-badges">
+                        <!-- Badges dinámicos -->
+                    </div>
+                    <h2 id="detail-title" class="text-lg sm:text-xl font-bold text-white leading-tight">Nombre del País / Región</h2>
+                    <p id="detail-subtitle" class="text-xs text-slate-400 mt-0.5 font-mono">Región Geográfica • Coordenadas</p>
+                </div>
+                <button onclick="closeDetailPanel()" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition shrink-0" title="Cerrar panel">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Navegación por Pestañas dentro del detalle -->
+            <div class="flex border-b border-slate-800 bg-slate-950/50 px-4 shrink-0 text-xs font-medium">
+                <button onclick="switchTab('overview')" id="tab-btn-overview" class="detail-tab-btn py-3 px-3 border-b-2 border-sky-400 text-sky-400 flex items-center gap-1.5">
+                    <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                    <span>Hechos Verificados</span>
+                </button>
+                <button onclick="switchTab('factcheck')" id="tab-btn-factcheck" class="detail-tab-btn py-3 px-3 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-1.5">
+                    <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-amber-400"></i>
+                    <span>Desinformación vs. Realidad</span>
+                </button>
+                <button onclick="switchTab('perspectives')" id="tab-btn-perspectives" class="detail-tab-btn py-3 px-3 border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-1.5">
+                    <i data-lucide="scale" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    <span>Perspectivas y Fuentes</span>
+                </button>
+            </div>
+
+            <!-- Contenido Scrolleable del Detalle -->
+            <div id="detail-content" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 select-text">
+                <!-- Se inyecta dinámicamente según el país seleccionado -->
+            </div>
+
+            <!-- Footer del Panel de Detalle -->
+            <div class="p-3 bg-slate-950 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400 shrink-0">
+                <span class="flex items-center gap-1.5">
+                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    <span>Consenso documental verificado</span>
+                </span>
+                <button onclick="copySummaryToClipboard()" class="text-sky-400 hover:text-sky-300 flex items-center gap-1 font-medium">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    <span id="copy-btn-text">Copiar ficha objetiva</span>
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MODAL DE METODOLOGÍA Y GARANTÍA DE IMPARCIALIDAD -->
+    <div id="methodology-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-5 border-b border-slate-800 flex items-center justify-between bg-slate-900">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400">
+                        <i data-lucide="scale" class="w-4 h-4"></i>
+                    </div>
+                    <h3 class="font-bold text-base sm:text-lg text-white">Protocolo de Neutralidad y Verificación</h3>
+                </div>
+                <button onclick="toggleModal('methodology-modal', false)" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <div class="p-5 sm:p-6 overflow-y-auto space-y-5 text-sm text-slate-300 leading-relaxed select-text">
+                <p class="text-slate-200 font-medium">
+                    En un entorno digital saturado de propaganda, campañas de influencia automatizadas y cámaras de eco, esta plataforma aplica estándares estrictos de periodismo de datos y análisis internacional para ofrecer información libre de sesgos partidistas.
+                </p>
+
+                <div class="grid sm:grid-cols-2 gap-4">
+                    <div class="bg-slate-950/70 border border-slate-800 p-4 rounded-xl">
+                        <h4 class="font-semibold text-sky-400 text-xs uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                            <i data-lucide="layers" class="w-4 h-4"></i> 1. Triangulación de Fuentes
+                        </h4>
+                        <p class="text-xs text-slate-400">
+                            Ningún dato se publica basándose en el comunicado unilateral de un gobierno o grupo beligerante. Cruzamos reportes de agencias de noticias internacionales (Reuters, AP), organismos multilaterales (ONU/OCHA, CICR) y centros independientes (International Crisis Group, ACLED).
+                        </p>
+                    </div>
+
+                    <div class="bg-slate-950/70 border border-slate-800 p-4 rounded-xl">
+                        <h4 class="font-semibold text-emerald-400 text-xs uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                            <i data-lucide="message-square-off" class="w-4 h-4"></i> 2. Lenguaje Descriptivo, No Emotivo
+                        </h4>
+                        <p class="text-xs text-slate-400">
+                            Evitamos adjetivos calificativos cargados moralmente. Distinguimos claramente entre hechos confirmados sobre el terreno, estimaciones humanitarias y declaraciones políticas atribuidas a cada actor.
+                        </p>
+                    </div>
+
+                    <div class="bg-slate-950/70 border border-slate-800 p-4 rounded-xl">
+                        <h4 class="font-semibold text-amber-400 text-xs uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                            <i data-lucide="search-check" class="w-4 h-4"></i> 3. Desmontaje de Bulos Virales
+                        </h4>
+                        <p class="text-xs text-slate-400">
+                            Identificamos videos descontextualizados (de conflictos pasados o videojuegos), cifras manipuladas y narrativas conspirativas que circulan en redes sociales, aportando la evidencia forense o documental que las refuta.
+                        </p>
+                    </div>
+
+                    <div class="bg-slate-950/70 border border-slate-800 p-4 rounded-xl">
+                        <h4 class="font-semibold text-purple-400 text-xs uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                            <i data-lucide="users" class="w-4 h-4"></i> 4. Simetría de Posturas
+                        </h4>
+                        <p class="text-xs text-slate-400">
+                            Presentamos los argumentos oficiales y objetivos estratégicos de todas las partes involucradas para que el usuario comprenda la raíz estructural del conflicto sin imposiciones ideológicas.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="bg-sky-950/30 border border-sky-800/40 rounded-xl p-4 text-xs text-sky-200 flex items-start gap-3">
+                    <i data-lucide="info" class="w-5 h-5 text-sky-400 shrink-0 mt-0.5"></i>
+                    <div>
+                        <strong>Nota sobre actualización de datos:</strong> Las situaciones geopolíticas evolucionan diariamente. Utiliza los enlaces de referencia directa incluidos en cada ficha para consultar los despachos en tiempo real de las agencias verificadas.
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-800 bg-slate-950 flex justify-end">
+                <button onclick="toggleModal('methodology-modal', false)" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition">
+                    Entendido, explorar el mapa
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST DE NOTIFICACIÓN -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 bg-slate-800 border border-slate-700 text-white px-4 py-2.5 rounded-lg shadow-xl text-xs font-medium flex items-center gap-2 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toast-message">Información copiada al portapapeles</span>
+    </div>
+
+    <script>
+        // ============================================================================
+        // BASE DE DATOS CURADA E IMPARCIAL DE CONFLICTOS Y TENSIONES GEOPOLÍTICAS
+        // ============================================================================
+        const conflictsData = [
+            {
+                id: "ukraine",
+                country: "Ucrania",
+                region: "Europa del Este",
+                coords: [48.3794, 31.1656],
+                category: "Conflicto Armado",
+                intensity: "Crítico",
+                consensusLevel: "Muy Alto (Documentación ONU / OSCE / Satelital)",
+                keywords: ["rusia", "otan", "donbás", "crimea", "europa", "invasión", "energía"],
+                summary: "Guerra interestatal a gran escala tras la invasión militar de la Federación Rusa iniciada en febrero de 2022, precedida por la anexión de Crimea y el conflicto en el Donbás desde 2014. El frente se concentra en el este y sur de Ucrania, con ataques constantes a infraestructuras energéticas y civiles.",
+                historicalContext: "Tras la disolución de la URSS en 1991, Ucrania mantuvo una posición geopolítica pendular entre Rusia y Occidente. Las protestas del Euromaidán (2013-2014) derivaron en un giro proeuropeo, seguido de la intervención rusa en Crimea y el alzamiento separatista en Donetsk y Lugansk.",
+                keyActors: [
+                    "Gobierno de Ucrania y Fuerzas Armadas (ZSU)",
+                    "Federación Rusa y Fuerzas Armadas Rusas",
+                    "Coalición de apoyo occidental (EE. UU., Unión Europea, OTAN) mediante asistencia financiera y militar",
+                    "Organismos humanitarios internacionales (OCHA, CICR, OIEA)"
+                ],
+                factChecks: [
+                    {
+                        myth: "Circulan videos afirmando que el armamento occidental enviado a Ucrania se revende masivamente en mercados negros internacionales o grupos criminales.",
+                        reality: "Investigaciones independientes del Pentágono, la UE y analistas de inteligencia de fuentes abiertas (OSINT) no han hallado evidencia de desvío sistemático de armas pesadas. Los sistemas cuentan con seguimiento serializado y supervisión en frontera."
+                    },
+                    {
+                        myth: "Afirmaciones en redes sobre el colapso total e inmediato de la red eléctrica o la rendición inminente de ciudades clave mediante mapas alterados digitalmente.",
+                        reality: "Los mapas de control territorial verificados por el Institute for the Study of War (ISW) e imágenes satelitales confirman una guerra de desgaste con avances tácticos lentos y líneas de frente mayormente estabilizadas."
+                    }
+                ],
+                perspectives: [
+                    {
+                        actor: "Posición de Ucrania y aliados",
+                        stance: "Defensa de la soberanía nacional, integridad territorial según las fronteras reconocidas internacionalmente en 1991 y derecho legítimo a la autodefensa bajo la Carta de la ONU."
+                    },
+                    {
+                        actor: "Posición de la Federación Rusa",
+                        stance: "Argumenta preocupaciones de seguridad nacional ante la expansión hacia el este de la OTAN y sostiene la protección de las poblaciones rusoparlantes en las regiones orientales."
+                    }
+                ],
+                sources: [
+                    { name: "ONU - Oficina de Coordinación Humanitaria (OCHA)", url: "https://www.unocha.org/ukraine" },
+                    { name: "Reuters - Cobertura Ucrania", url: "https://www.reuters.com/world/europe/" },
+                    { name: "International Crisis Group", url: "https://www.crisisgroup.org/europe-central-asia/eastern-europe/ukraine" }
+                ]
+            },
+            {
+                id: "gaza-israel",
+                country: "Israel y Territorios Palestinos (Gaza / Cisjordania)",
+                region: "Oriente Medio",
+                coords: [31.4167, 34.3333],
+                category: "Conflicto Armado",
+                intensity: "Crítico",
+                consensusLevel: "Alto (Reportes ONU / Agencias Internacionales)",
+                keywords: ["palestina", "hamás", "gaza", "cisjordania", "jerusalén", "rehenes", "orientemedio"],
+                summary: "Escalada bélica sin precedentes desencadenada tras los ataques liderados por Hamás en el sur de Israel el 7 de octubre de 2023 y la subsiguiente ofensiva militar israelí por aire y tierra en la Franja de Gaza, provocando decenas de miles de víctimas y una emergencia humanitaria extrema.",
+                historicalContext: "El conflicto moderno tiene raíces en el Mandato Británico de Palestina, el Plan de Partición de la ONU de 1947, la creación del Estado de Israel en 1948 y la Guerra de los Seis Días de 1967, tras la cual Israel ocupó Cisjordania, Jerusalén Este y Gaza (de donde se retiró unilateralmente en 2005, quedando bajo control de Hamás en 2007).",
+                keyActors: [
+                    "Gobierno de Israel y Fuerzas de Defensa de Israel (FDI)",
+                    "Hamás y otras facciones armadas palestinas (Yihad Islámica)",
+                    "Autoridad Nacional Palestina (en Cisjordania)",
+                    "Mediadores internacionales (EE. UU., Catar, Egipto) y agencias ONU (UNRWA, OMS)"
+                ],
+                factChecks: [
+                    {
+                        myth: "Difusión masiva de imágenes generadas por Inteligencia Artificial o videos de conflictos en Siria/Yemen presentados como bombardeos actuales o ataques en ciudades israelíes.",
+                        reality: "Verificadores como Reuters Fact Check y AFP Factual han desmentido cientos de clips virales mediante búsqueda inversa de fotogramas y análisis de metadatos meteorológicos y arquitectónicos."
+                    },
+                    {
+                        myth: "Negación absoluta de bajas civiles o cuestionamiento total de los registros hospitalarios sin evidencia alternativa.",
+                        reality: "Aunque la verificación independiente en terreno está restringida, la OMS y el Departamento de Estado de EE. UU. han señalado que los registros históricos del Ministerio de Salud de Gaza han coincidido en gran medida con conteos posteriores de la ONU."
+                    }
+                ],
+                perspectives: [
+                    {
+                        actor: "Posición del Gobierno de Israel",
+                        stance: "Sostiene el derecho y deber de eliminar la capacidad militar y de gobierno de Hamás para evitar futuros ataques como el del 7 de octubre y lograr la liberación de todos los rehenes."
+                    },
+                    {
+                        actor: "Posición Palestina y Críticos Internacionales",
+                        stance: "Denuncian el impacto desproporcionado sobre la población civil, el desplazamiento forzado, el bloqueo de ayuda humanitaria y reclaman el fin de la ocupación y un Estado palestino soberano."
+                    }
+                ],
+                sources: [
+                    { name: "OCHA - Territorios Palestinos Ocupados", url: "https://www.ochaopt.org/" },
+                    { name: "Associated Press (AP) - Middle East", url: "https://apnews.com/hub/israel-hamas-war" },
+                    { name: "BBC News - Verificación Oriente Medio", url: "https://www.bbc.com/news/world-middle-east-14628835" }
+                ]
+            },
+            {
+                id: "sudan",
+                country: "Sudán",
+                region: "África Oriental / Cuerno de África",
+                coords: [15.5007, 32.5599],
+                category: "Crisis Humanitaria",
+                intensity: "Crítico",
+                consensusLevel: "Alto (ACNUR / PMA / ONU)",
+                keywords: ["jartum", "darfur", "desplazados", "hambruna", "áfrica", "guerra civil"],
+                summary: "Guerra civil iniciada en abril de 2023 entre las Fuerzas Armadas Sudanesas (SAF) y las paramilitares Fuerzas de Apoyo Rápido (RSF). Ha generado la mayor crisis de desplazamiento interno del mundo (más de 10 millones de personas) y riesgo severo de hambruna en regiones como Darfur.",
+                historicalContext: "Tras el derrocamiento del presidente Omar al-Bashir en 2019, una frágil transición cívico-militar colapsó con el golpe de Estado de 2021. La disputa por el poder y la integración de las milicias RSF en el ejército regular detonó el conflicto abierto.",
+                keyActors: [
+                    "Fuerzas Armadas Sudanesas (SAF), lideradas por Abdel Fattah al-Burhan",
+                    "Fuerzas de Apoyo Rápido (RSF), lideradas por Mohamed Hamdan Dagalo ('Hemedti')",
+                    "Población civil y comités de resistencia locales",
+                    "Actores regionales vecinos (Chad, Egipto, Emiratos Árabes Unidos, Etiopía)"
+                ],
+                factChecks: [
+                    {
+                        myth: "Narrativas que reducen el conflicto exclusivamente a una guerra religiosa entre islamistas y secularistas.",
+                        reality: "Analistas de Crisis Group confirman que se trata fundamentalmente de una lucha por el control del Estado, los recursos económicos (especialmente minas de oro) y el monopolio militar entre dos facciones armadas."
+                    },
+                    {
+                        myth: "Informes falsos en redes locales que aseguran la apertura de corredores seguros completamente garantizados en Darfur Occidental.",
+                        reality: "La ONU y Médicos Sin Fronteras alertan que los ataques contra convoyes humanitarios y la violencia étnica persisten, sin garantías reales de seguridad."
+                    }
+                ],
+                perspectives: [
+                    {
+                        actor: "Fuerzas Armadas Sudanesas (SAF)",
+                        stance: "Se presentan como el ejército legítimo del Estado sudanés que combate una rebelión paramilitar que busca fragmentar el país."
+                    },
+                    {
+                        actor: "Fuerzas de Apoyo Rápido (RSF)",
+                        stance: "Acusan a la cúpula militar tradicional de perpetuar el autoritarismo del antiguo régimen de Al-Bashir y marginar a las regiones periféricas."
+                    }
+                ],
+                sources: [
+                    { name: "ACNUR - Emergencia en Sudán", url: "https://www.acnur.org/emergencia-en-sudan" },
+                    { name: "International Crisis Group - Sudan", url: "https://www.crisisgroup.org/africa/horn-africa/sudan" },
+                    { name: "Reuters - África", url: "https://www.reuters.com/world/africa/" }
+                ]
+            },
+            {
+                id: "taiwan-strait",
+                country: "Estrecho de Taiwán",
+                region: "Asia Oriental",
+                coords: [23.6978, 120.9605],
+                category: "Tensión Geopolítica",
+                intensity: "Alto",
+                consensusLevel: "Muy Alto (Monitoreo Naval y Diplomático)",
+                keywords: ["china", "taipei", "eeuu", "semiconductores", "chips", "mar de china", "asia"],
+                summary: "Punto crítico de fricción estratégica entre la República Popular China (RPC), el gobierno autónomo de Taiwán y Estados Unidos. Se manifiesta mediante incursiones aéreas y navales frecuentes, maniobras militares de cerco, guerra híbrida y competencia tecnológica por los semiconductores.",
+                historicalContext: "En 1949, tras la Guerra Civil China, el gobierno nacionalista del Kuomintang se retiró a la isla de Taiwán mientras el Partido Comunista fundaba la RPC en el continente. Taiwán evolucionó hacia una democracia pluripartidista, operando de facto como un estado independiente aunque con reconocimiento diplomático oficial limitado.",
+                keyActors: [
+                    "Gobierno de la República Popular China (Pekín)",
+                    "Gobierno de Taiwán / República de China (Taipéi)",
+                    "Estados Unidos (bajo la Ley de Relaciones con Taiwán y política de 'ambigüedad estratégica')",
+                    "Aliados regionales (Japón, Filipinas)"
+                ],
+                factChecks: [
+                    {
+                        myth: "Titulares alarmistas frecuentes que anuncian que 'China ya ha iniciado el bloqueo naval total' o que 'un portaaviones estadounidense fue hundido'.",
+                        reality: "Aunque las maniobras militares chinas ('Joint Sword') simulan bloqueos y cruzan la línea media del estrecho, no existe un conflicto cinético activo ni cierre permanente del comercio marítimo internacional."
+                    },
+                    {
+                        myth: "Afirmación de que la Resolución 2758 de la ONU de 1971 establece legalmente que Taiwán es una provincia de la RPC.",
+                        reality: "El texto de la Resolución 2758 reconoció a la RPC como el único representante legítimo de China ante la ONU, pero no mencionó explícitamente el estatus soberano de Taiwán, motivo de disputa jurídica."
+                    }
+                ],
+                perspectives: [
+                    {
+                        actor: "República Popular China (Pekín)",
+                        stance: "Considera a Taiwán una provincia inalienable bajo el principio de 'Una Sola China' y no descarta el uso de la fuerza si Taipéi declara formalmente la independencia."
+                    },
+                    {
+                        actor: "Gobierno de Taiwán y EE. UU.",
+                        stance: "Taipéi sostiene que la República de China ya es un Estado soberano e independiente y que solo sus 23 millones de ciudadanos pueden decidir su futuro; EE. UU. se opone a cualquier cambio unilateral del statu quo."
+                    }
+                ],
+                sources: [
+                    { name: "Council on Foreign Relations - Taiwan Strait", url: "https://www.cfr.org/global-conflict-tracker/conflict/confrontation-over-taiwan" },
+                    { name: "Reuters - Asia Pacífico", url: "https://www.reuters.com/world/asia-pacific/" },
+                    { name: "AP News - China & Taiwan", url: "https://apnews.com/hub/taiwan" }
+                ]
+            },
+            {
+                id: "myanmar",
+                country: "Myanmar (Birmania)",
+                region: "Sudeste Asiático",
+                coords: [21.9162, 95.9560],
+                category: "Conflicto Armado",
+                intensity: "Crítico",
+                consensusLevel: "Alto (ONU / ACLED)",
+                keywords: ["junta militar", "rohingya", "asia", "golpe de estado", "resistencia"],
+                summary: "Guerra civil multifacética desatada tras el golpe de Estado militar de febrero de 2021 que derrocó al gobierno electo de Aung San Suu Kyi. Una coalición de fuerzas de defensa popular y ejércitos étnicos armados ha arrebatado extensos territorios fronterizos a la junta militar (Tatmadaw).",
+                historicalContext: "Desde su independencia en 1948, Myanmar ha sufrido décadas de dictadura militar y conflictos con minorías étnicas (Karen, Kachin, Shan, Rohingya). La apertura democrática de 2011-2020 terminó abruptamente con la intervención militar de 2021.",
+                keyActors: [
+                    "Consejo Administrativo del Estado (Junta Militar / Tatmadaw)",
+                    "Gobierno de Unidad Nacional (NUG) en el exilio y Fuerzas de Defensa Popular (PDF)",
+                    "Organizaciones Étnicas Armadas (Alianza de los Tres Hermanos, KIA, KNU)",
+                    "ASEAN y países vecinos (China, Tailandia, India)"
+                ],
+                factChecks: [
+                    {
+                        myth: "Propaganda de la junta afirmando que las operaciones de resistencia están lideradas por grupos terroristas extranjeros sin apoyo local.",
+                        reality: "Datos de ACLED y observadores de la ONU confirman que la resistencia está compuesta mayoritariamente por ciudadanos birmanos y milicias étnicas históricas que controlan amplias zonas rurales y pasos fronterizos."
+                    },
+                    {
+                        myth: "Videos de entrenamientos militares antiguos compartidos como supuestas deserciones masivas ocurridas hoy en la capital Naipyidó.",
+                        reality: "Si bien ha habido rendiciones documentadas de batallones en el norte (estado Shan), la junta mantiene el control aéreo y administrativo de las principales ciudades centrales."
+                    }
+                ],
+                perspectives: [
+                    {
+                        actor: "Junta Militar (Tatmadaw)",
+                        stance: "Alega que intervino constitucionalmente ante un supuesto fraude electoral masivo en noviembre de 2020 y promete celebrar elecciones bajo su supervisión."
+                    },
+                    {
+                        actor: "Gobierno de Unidad Nacional (NUG) y Minorías",
+                        stance: "Exigen la abolición total del poder político del ejército, la liberación de los presos políticos y la creación de una democracia federal inclusiva."
+                    }
+                ],
+                sources: [
+                    { name: "ACLED - Datos de Conflicto en Myanmar", url: "https://acleddata.com/" },
+                    { name: "ONU Derechos Humanos - Myanmar", url: "https://www.ohchr.org/en/countries/myanmar" },
+                    { name: "International Crisis Group - Myanmar", url: "https://www.crisisgroup.org/asia/south-east-asia/myanmar" }
+                ]
+            },
+            {
+                id: "drc-congo",
+                country: "República Democrática del Congo (Kivu Norte)",
+                region: "África Central",
+                coords: [-1.6585, 29.2205],
+                category: "Conflicto Armado",
+                intensity: "Crítico",
+                consensusLevel: "Alto (MONUSCO / ONU)",
+                keywords: ["m23", "ruanda", "coltán", "minerales", "goma", "áfrica", "kivu"],
+                summary: "Recrudecimiento de la violencia armada en el este de la RDC (especialmente alrededor de Goma) debido a la ofensiva del grupo rebelde M23 y la presencia de más de un centenar de milicias armadas que disputan el control territorial y de recursos minerales estratégicos.",
+                historicalContext: "La región de los Grandes Lagos arrastra las secuelas del genocidio de Ruanda de 1994 y las dos Guerras del Congo (1996-2003). La debilidad estatal en el este del Congo ha permitido la proliferación de grupos armados e injerencias regionales.",
+                keyActors: [
+                    "Gobierno de la RDC y Fuerzas Armadas (FARDC)",
+                    "Movimiento 23 de Marzo (M23)",
+                    "Gobierno de Ruanda (señalado por expertos de la ONU por apoyar al M23)",
+                    "Misión de Paz de la ONU (MONUSCO) y fuerzas regionales de África Austral (SADC)"
+                ],
+                factChecks: [
+                    {
+                        myth: "Narrativas simplistas que atribuyen el conflicto únicamente a la demanda occidental de teléfonos móviles sin mencionar la gobernanza local.",
+                        reality: "Si bien el comercio ilícito de minerales (oro, estaño, tantalio/coltán) financia a grupos armados, los expertos de la ONU subrayan que las causas centrales son disputas sobre tierra, identidad étnica, ciudadanía y rivalidades geopolíticas entre Kinshasa y Kigali."
+                    },
+                    {
+                        myth: "Rumores virales en redes congoleñas sobre ataques directos de cascos azules contra manifestantes civiles sin provocación.",
+                        reality: "Investigaciones de la ONU documentaron tanto incidentes graves que llevaron a procesos disciplinarios como campañas coordinadas de desinformación para expulsar a los observadores internacionales."
+                    }
+                ],
+                perspectives: [
+                    {
+                        actor: "Gobierno de la RDC (Kinshasa)",
+                        stance: "Denuncia una agresión externa directa de Ruanda mediante el grupo M23 para saquear los recursos naturales del este congoleño."
+                    },
+                    {
+                        actor: "Gobierno de Ruanda y M23",
+                        stance: "Ruanda niega dirigir al M23 y acusa al ejército congoleño de colaborar con las FDLR (milicia vinculada a los autores del genocidio de 1994); el M23 alega defender a la minoría tutsi congoleña."
+                    }
+                ],
+                sources: [
+                    { name: "ONU - Misión MONUSCO", url: "https://monusco.unmissions.org/en" },
+                    { name: "Human Rights Watch - RD Congo", url: "https://www.hrw.org/africa/democratic-republic-congo" },
+                    { name: "Reuters - Congo", url: "https://www.reuters.com/world/africa/" }
+                ]
+            },
+            {
+                id: "haiti",
+                country: "Haití",
+                region: "Caribe / América",
+                coords: [18.9712, -72.2852],
+                category: "Inestabilidad Política",
+                intensity: "Crítico",
+                consensusLevel: "Alto (BINUH / OEA / ONU)",
+                keywords: ["puerto príncipe", "pandillas", "caribe", "seguridad", "crisis", "américa"],
+                summary: "Colapso institucional y crisis grave de seguridad pública en Puerto Príncipe y regiones aledañas, donde coaliciones de bandas armadas controlan gran parte de la capital, infraestructuras portuarias y rutas de suministro, provocando desplazamiento masivo e inseguridad alimentaria aguda.",
+                historicalContext: "Tras décadas de inestabilidad política, desastres naturales devastadores (terremotos de 2010 y 2021) y el asesinato del presidente Jovenel Moïse en julio de 2021, Haití quedó sin funcionarios electos en funciones y con un vacío de autoridad estatal.",
+                keyActors: [
+                    "Consejo Presidencial de Transición y Policía Nacional de Haití (PNH)",
+                    "Coaliciones de bandas armadas (como 'Viv Ansanm')",
+                    "Misión Multinacional de Apoyo a la Seguridad (liderada por Kenia con respaldo de la ONU)",
+                    "Organismos humanitarios (PMA, UNICEF, Médicos Sin Fronteras)"
+                ],
+                factChecks: [
+                    {
+                        myth: "Videos virales extremadamente gráficos atribuidos a supuestos actos de canibalismo generalizado en las calles de Puerto Príncipe.",
+                        reality: "Verificadores internacionales (EFE Verifica, AFP) demostraron que esos videos correspondían a incidentes aislados de hace años o de otros países, amplificados para deshumanizar a los migrantes haitianos."
+                    },
+                    {
+                        myth: "Noticias falsas sobre la anexión militar inmediata de Haití por parte de potencias extranjeras.",
+                        reality: "El despliegue internacional responde a una solicitud formal del gobierno haitiano aprobada por el Consejo de Seguridad de la ONU (Resolución 2699) para apoyar a la policía local, sin mandato de administración territorial."
+                    }
+                ],
+                perspectives: [
+                    {
+                        actor: "Autoridades de Transición y Comunidad Internacional",
+                        stance: "Priorizan el restablecimiento del orden público mediante apoyo policial internacional como condición indispensable para celebrar elecciones libres y reactivar la economía."
+                    },
+                    {
+                        actor: "Organizaciones Civiles Haitianas",
+                        stance: "Señalan que las soluciones meramente policiales fracasarán si no se corta el tráfico ilícito de armas provenientes del extranjero y se combate la corrupción de las élites políticas y económicas."
+                    }
+                ],
+                sources: [
+                    { name: "ONU - Oficina Integrada en Haití (BINUH)", url: "https://binuh.unmissions.org/en" },
+                    { name: "AP News - Haití", url: "https://apnews.com/hub/haiti" },
+                    { name: "International Crisis Group - Haiti", url: "https://www.crisisgroup.org/latin-america-caribbean/haiti" }
+                ]
+            },
+            {
+                id: "sahel-mali",
+                country: "Región del Sahel (Malí, Burkina Faso, Níger)",
+                region: "África Occidental",
+                coords: [17.5707, -3.9962],
+                category: "Conflicto Armado",
+                intensity: "Alto",
+                consensusLevel: "Alto (ACLED / UNOWAS)",
+                keywords: ["yihadismo", "wagner", "francia", "rusia", "golpe", "áfrica", "sahel"],
+                summary: "Expansión de grupos armados yihadistas (vinculados a Al Qaeda y al Estado Islámico) en el Sahel central, paralela a una ola de golpes de Estado militares que rompieron las alianzas tradicionales con Francia y la ONU para acercarse a Rusia y formar la Alianza de Estados del Sahel (AES).",
+                historicalContext: "La caída del régimen de Gadafi en Libia en 2011 dispersó armamento pesado por el Sahara, alimentando rebeliones separatistas tuareg e insurgencias yihadistas en el norte de Malí que luego se extendieron a Burkina Faso y Níger.",
+                keyActors: [
+                    "Juntas militares de Malí, Burkina Faso y Níger (Alianza de Estados del Sahel)",
+                    "Grupos insurgentes (JNIM / Al Qaeda en el Magreb Islámico y Estado Islámico en el Gran Sahara)",
+                    "Mercenarios/Instructores rusos (Africa Corps / ex-Grupo Wagner)",
+                    "Comunidad Económica de Estados de África Occidental (CEDEAO)"
+                ],
+                factChecks: [
+                    {
+                        myth: "Campañas coordinadas en redes sociales mostrando animaciones CGI como pruebas de que tropas francesas entregaban armas directamente a terroristas en helicóptero.",
+                        reality: "Investigaciones forenses digitales identificaron granjas de desinformación que utilizan gráficos de videojuegos y documentos falsificados para erosionar la presencia diplomática europea."
+                    },
+                    {
+                        myth: "Afirmaciones oficiales de las juntas asegurando que el territorio está completamente pacificado tras la salida de las misiones de la ONU (MINUSMA).",
+                        reality: "Registros independientes de violencia política (ACLED) muestran un incremento en las víctimas civiles tanto por ataques insurgentes como por operaciones contrainsurgentes."
+                    }
+                ],
+                perspectives: [
+                    {
+                        actor: "Gobiernos Militares de la AES",
+                        stance: "Reivindican la soberanía nacional frente al neocolonialismo europeo y defienden la diversificación de socios de seguridad para combatir el terrorismo."
+                    },
+                    {
+                        actor: "CEDEAO y Observadores Internacionales",
+                        stance: "Expresan preocupación por la suspensión del orden constitucional, el cierre de medios independientes y el deterioro de los derechos humanos en las operaciones militares."
+                    }
+                ],
+                sources: [
+                    { name: "International Crisis Group - Sahel", url: "https://www.crisisgroup.org/africa/sahel" },
+                    { name: "BBC News - África", url: "https://www.bbc.com/news/world/africa" },
+                    { name: "Africa Center for Strategic Studies", url: "https://africacenter.org/" }
+                ]
+            },
+            {
+                id: "yemen-redsea",
+                country: "Yemen y Mar Rojo",
+                region: "Oriente Medio",
+                coords: [15.5527, 48.5164],
+                category: "Tensión Geopolítica",
+                intensity: "Alto",
+                consensusLevel: "Muy Alto (OMI / ONU)",
+                keywords: ["hutíes", "mar rojo", "comercio", "barcos", "arabia saudita", "irán"],
+                summary: "Prolongada guerra civil en Yemen (con una tregua frágil desde 2022) sumada a una crisis marítima internacional en el Mar Rojo y el estrecho de Bab el-Mandeb, donde el movimiento hutí ataca buques mercantes con drones y misiles, provocando represalias aéreas de EE. UU. y Reino Unido.",
+                historicalContext: "En 2014, el movimiento insurgente hutí (Ansar Allah), respaldado por Irán, tomó la capital Saná, desencadenando en 2015 la intervención de una coalición militar liderada por Arabia Saudita en apoyo del gobierno reconocido internacionalmente.",
+                keyActors: [
+                    "Movimiento Hutí (Ansar Allah), que controla el norte y oeste de Yemen",
+                    "Consejo de Liderazgo Presidencial de Yemen (respaldado por Arabia Saudita y EAU)",
+                    "Coalición naval internacional liderada por Estados Unidos y Reino Unido",
+                    "República Islámica de Irán"
+                ],
+                factChecks: [
+                    {
+                        myth: "Videos de incendios en refinerías o simulaciones del videojuego Arma 3 difundidos como supuestos impactos directos contra destructores navales de EE. UU.",
+                        reality: "Los verificadores de fuentes abiertas han desmentido repetidamente supuestos hundimientos de buques de guerra occidentales; los impactos confirmados han afectado principalmente a cargueros comerciales."
+                    },
+                    {
+                        myth: "Afirmación de que los hutíes solo atacan barcos propiedad de Israel.",
+                        reality: "Registros de la Organización Marítima Internacional (OMI) y datos AIS demuestran que decenas de buques atacados pertenecen a navieras internacionales sin vínculos directos con Israel, afectando el comercio global."
+                    }
+                ],
+                perspectives: [
+                    {
+                        actor: "Movimiento Hutí (Ansar Allah)",
+                        stance: "Declara que sus acciones marítimas son un acto de solidaridad con los palestinos en Gaza para presionar el cese de las operaciones militares israelíes."
+                    },
+                    {
+                        actor: "Coalición Internacional y Navieras",
+                        stance: "Califican los ataques como piratería y amenazas ilegales a la libertad de navegación internacional, vital para el 12% del comercio mundial y el suministro humanitario."
+                    }
+                ],
+                sources: [
+                    { name: "ONU - Enviado Especial para Yemen", url: "https://osesgy.unmissions.org/" },
+                    { name: "Reuters - Crisis en el Mar Rojo", url: "https://www.reuters.com/world/middle-east/" },
+                    { name: "Crisis Group - Yemen", url: "https://www.crisisgroup.org/middle-east-north-africa/gulf-and-arabian-peninsula/yemen" }
+                ]
+            },
+            {
+                id: "venezuela",
+                country: "Venezuela",
+                region: "América del Sur",
+                coords: [6.4238, -66.5897],
+                category: "Inestabilidad Política",
+                intensity: "Moderado",
+                consensusLevel: "Alto (Panel Expertos ONU / Centro Carter)",
+                keywords: ["elecciones", "sanciones", "migración", "esequibo", "américa latina", "petróleo"],
+                summary: "Crisis política e institucional prolongada marcada por disputas sobre la legitimidad electoral, restricciones a los derechos políticos, sanciones económicas internacionales, una emergencia humanitaria compleja y tensiones territoriales con Guyana por la región del Esequibo.",
+                historicalContext: "La caída de los precios del petróleo a partir de 2014, sumada a crisis institucionales entre el Ejecutivo y la Asamblea Nacional desde 2016 y sanciones financieras internacionales, desencadenó una contracción económica severa y la emigración de más de 7,7 millones de personas.",
+                keyActors: [
+                    "Gobierno de Nicolás Maduro y Poder Electoral (CNE)",
+                    "Plataforma Unitaria Democrática (Oposición venezolana)",
+                    "Observadores internacionales (Panel de Expertos de la ONU, Centro Carter)",
+                    "Actores regionales (Brasil, Colombia, EE. UU., Unión Europea)"
+                ],
+                factChecks: [
+                    {
+                        myth: "Circulación de actas electorales manipuladas digitalmente en ambos bandos o audios falsos atribuidos a líderes militares anunciando sublevaciones.",
+                        reality: "El Panel de Expertos Electorales de la ONU y el Centro Carter señalaron la falta de transparencia en la publicación de resultados desagregados oficiales, mientras validaron la autenticidad técnica de las actas con códigos QR recopiladas por testigos."
+                    },
+                    {
+                        myth: "Afirmaciones extremas de que la crisis económica se debe exclusivamente a las sanciones externas o, por el contrario, que las sanciones no tienen ningún impacto en la población.",
+                        reality: "Informes económicos independientes (CEPAL, WOLA) indican que el colapso económico comenzó años antes de las sanciones petroleras de 2019 por mala gestión macroeconómica, pero confirman que las sanciones agravaron significativamente la crisis."
+                    }
+                ],
+                perspectives: [
+                    {
+                        actor: "Gobierno de Venezuela",
+                        stance: "Denuncia una campaña de injerencia extranjera, 'guerra económica' mediante medidas coercitivas unilaterales y defiende la institucionalidad del sistema electoral nacional."
+                    },
+                    {
+                        actor: "Oposición y Comunidad Democrática Internacional",
+                        stance: "Exigen la publicación auditable de las actas mesa por mesa, la liberación de presos políticos y garantías democráticas para una transición pacífica."
+                    }
+                ],
+                sources: [
+                    { name: "ONU - Oficina del Alto Comisionado DDHH", url: "https://www.ohchr.org/es/countries/venezuela" },
+                    { name: "Centro Carter - Declaraciones sobre Venezuela", url: "https://www.cartercenter.org/" },
+                    { name: "Associated Press (AP) - América Latina", url: "https://apnews.com/hub/venezuela" }
+                ]
+            }
+        ];
+
+        // ============================================================================
+        // ESTADO DE LA APLICACIÓN Y VARIABLES GLOBALES
+        // ============================================================================
+        let map;
+        let markersLayer;
+        let selectedConflictId = null;
+        let currentTab = 'overview';
+        let activeCategory = 'all';
+        let activeIntensity = 'all';
+        let searchQuery = '';
+
+        // ============================================================================
+        // INICIALIZACIÓN DEL MAPA Y COMPONENTES
+        // ============================================================================
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            initMap();
+            updateStats();
+            renderConflicts();
+            setupEventListeners();
+        });
+
+        function initMap() {
+            // Inicializar mapa centrado en vista global equilibrada
+            map = L.map('map', {
+                center: [18, 15],
+                zoom: 2.4,
+                minZoom: 2,
+                maxZoom: 10,
+                worldCopyJump: true,
+                zoomControl: false
+            });
+
+            // Añadir control de zoom en posición limpia
+            L.control.zoom({ position: 'topright' }).addTo(map);
+
+            // Capa base oscura estilo inteligencia geopolítica (CartoDB Dark Matter)
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+                subdomains: 'abcd',
+                maxZoom: 19
+            }).addTo(map);
+
+            markersLayer = L.layerGroup().addTo(map);
+        }
+
+        // ============================================================================
+        // RENDERIZADO DE MARCADORES Y LISTA LATERAL
+        // ============================================================================
+        function getFilteredData() {
+            return conflictsData.filter(item => {
+                const matchesCat = activeCategory === 'all' || item.category === activeCategory;
+                const matchesInt = activeIntensity === 'all' || item.intensity === activeIntensity;
+                
+                const q = searchQuery.toLowerCase().trim();
+                const matchesSearch = !q || 
+                    item.country.toLowerCase().includes(q) ||
+                    item.region.toLowerCase().includes(q) ||
+                    item.summary.toLowerCase().includes(q) ||
+                    item.keywords.some(k => k.toLowerCase().includes(q));
+
+                return matchesCat && matchesInt && matchesSearch;
+            });
+        }
+
+        function getIntensityColors(intensity) {
+            switch(intensity) {
+                case 'Crítico':
+                    return {
+                        hex: '#f43f5e', // rose-500
+                        bgClass: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
+                        dotClass: 'bg-rose-500'
+                    };
+                case 'Alto':
+                    return {
+                        hex: '#f59e0b', // amber-500
+                        bgClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+                        dotClass: 'bg-amber-500'
+                    };
+                default:
+                    return {
+                        hex: '#0ea5e9', // sky-500
+                        bgClass: 'bg-sky-500/15 text-sky-400 border-sky-500/30',
+                        dotClass: 'bg-sky-500'
+                    };
+            }
+        }
+
+        function renderConflicts() {
+            const filtered = getFilteredData();
+            const listContainer = document.getElementById('conflicts-list');
+            document.getElementById('results-count').textContent = filtered.length;
+
+            // Limpiar marcadores y lista
+            markersLayer.clearLayers();
+            listContainer.innerHTML = '';
+
+            if (filtered.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="text-center py-10 px-4">
+                        <i data-lucide="search-x" class="w-8 h-8 text-slate-600 mx-auto mb-2"></i>
+                        <p class="text-xs text-slate-400">No se encontraron conflictos con los filtros actuales.</p>
+                        <button onclick="resetAllFilters()" class="mt-3 text-xs text-sky-400 hover:underline">Restablecer filtros</button>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            filtered.forEach(conflict => {
+                const colors = getIntensityColors(conflict.intensity);
+                const isSelected = conflict.id === selectedConflictId;
+
+                // 1. Crear Marcador en el Mapa
+                const iconHtml = `
+                    <div class="custom-marker">
+                        <div class="marker-pulse" style="background-color: ${colors.hex};"></div>
+                        <div class="marker-pin" style="background-color: ${colors.hex};"></div>
+                    </div>
+                `;
+
+                const customIcon = L.divIcon({
+                    html: iconHtml,
+                    className: '',
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                });
+
+                const marker = L.marker(conflict.coords, { icon: customIcon })
+                    .bindTooltip(`
+                        <div class="font-sans">
+                            <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400">${conflict.category}</div>
+                            <div class="font-bold text-xs text-white">${conflict.country}</div>
+                            <div class="text-[10px] mt-0.5" style="color: ${colors.hex}">● Nivel ${conflict.intensity}</div>
+                        </div>
+                    `, { direction: 'top', offset: [0, -10], className: 'custom-tooltip' })
+                    .on('click', () => selectConflict(conflict.id));
+
+                markersLayer.addLayer(marker);
+
+                // 2. Crear Tarjeta en la Lista Izquierda
+                const card = document.createElement('div');
+                card.className = `p-3.5 rounded-xl border transition cursor-pointer ${
+                    isSelected 
+                    ? 'bg-sky-950/40 border-sky-500/60 shadow-lg' 
+                    : 'bg-slate-950/60 border-slate-800/90 hover:border-slate-700 hover:bg-slate-800/40'
+                }`;
+                card.onclick = () => selectConflict(conflict.id);
+
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2 mb-1.5">
+                        <span class="text-[10px] font-mono text-slate-400 uppercase tracking-wider">${conflict.region}</span>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-medium border ${colors.bgClass}">
+                            ${conflict.intensity}
+                        </span>
+                    </div>
+                    <h3 class="font-semibold text-sm text-slate-100 mb-1 leading-snug">${conflict.country}</h3>
+                    <p class="text-xs text-slate-400 line-clamp-2 leading-relaxed mb-2.5">${conflict.summary}</p>
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-800/70 text-[11px]">
+                        <span class="text-slate-300 font-medium">${conflict.category}</span>
+                        <span class="text-sky-400 flex items-center gap-1 font-medium">
+                            Analizar <i data-lucide="arrow-right" class="w-3 h-3"></i>
+                        </span>
+                    </div>
+                `;
+                listContainer.appendChild(card);
+            });
+
+            lucide.createIcons();
+        }
+
+        // ============================================================================
+        // INTERACCIÓN CON EL PANEL DE DETALLE IMPARCIAL
+        // ============================================================================
+        function selectConflict(id) {
+            selectedConflictId = id;
+            const conflict = conflictsData.find(c => c.id === id);
+            if (!conflict) return;
+
+            // Actualizar estado visual de la lista izquierda
+            renderConflicts();
+
+            // En móviles, ocultar la lista izquierda al abrir el detalle
+            if (window.innerWidth < 640) {
+                document.getElementById('left-sidebar').classList.add('-translate-x-full');
+                document.getElementById('mobile-toggle-text').textContent = 'Ver Lista';
+            }
+
+            // Volar suavemente hacia el país en el mapa
+            map.flyTo(conflict.coords, 4.5, { duration: 1.2 });
+
+            // Rellenar cabecera del panel derecho
+            const colors = getIntensityColors(conflict.intensity);
+            document.getElementById('detail-badges').innerHTML = `
+                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${colors.bgClass}">
+                    Intensidad: ${conflict.intensity}
+                </span>
+                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
+                    ${conflict.category}
+                </span>
+            `;
+            document.getElementById('detail-title').textContent = conflict.country;
+            document.getElementById('detail-subtitle').textContent = `${conflict.region} • Consenso: ${conflict.consensusLevel}`;
+
+            // Renderizar pestaña activa
+            renderDetailTabContent(conflict);
+
+            // Mostrar panel derecho
+            document.getElementById('detail-panel').classList.remove('translate-x-full');
+        }
+
+        function switchTab(tabName) {
+            currentTab = tabName;
+            
+            // Actualizar estilos de botones de pestaña
+            document.querySelectorAll('.detail-tab-btn').forEach(btn => {
+                btn.classList.remove('border-sky-400', 'text-sky-400');
+                btn.classList.add('border-transparent', 'text-slate-400');
+            });
+            const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+            activeBtn.classList.remove('border-transparent', 'text-slate-400');
+            activeBtn.classList.add('border-sky-400', 'text-sky-400');
+
+            const conflict = conflictsData.find(c => c.id === selectedConflictId);
+            if (conflict) {
+                renderDetailTabContent(conflict);
+            }
+        }
+
+        function renderDetailTabContent(conflict) {
+            const container = document.getElementById('detail-content');
+
+            if (currentTab === 'overview') {
+                container.innerHTML = `
+                    <!-- Resumen Objetivo -->
+                    <div class="space-y-2">
+                        <h3 class="text-xs font-mono uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+                            <i data-lucide="align-left" class="w-3.5 h-3.5"></i> Situación Actual Verificada
+                        </h3>
+                        <p class="text-sm text-slate-200 leading-relaxed bg-slate-950/60 p-4 rounded-xl border border-slate-800">
+                            ${conflict.summary}
+                        </p>
+                    </div>
+
+                    <!-- Contexto Histórico -->
+                    <div class="space-y-2">
+                        <h3 class="text-xs font-mono uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                            <i data-lucide="history" class="w-3.5 h-3.5"></i> Contexto Histórico Breve
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                            ${conflict.historicalContext}
+                        </p>
+                    </div>
+
+                    <!-- Actores Clave -->
+                    <div class="space-y-2.5">
+                        <h3 class="text-xs font-mono uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                            <i data-lucide="users" class="w-3.5 h-3.5"></i> Actores Principales Involucrados
+                        </h3>
+                        <ul class="space-y-2">
+                            ${conflict.keyActors.map(actor => `
+                                <li class="flex items-start gap-2.5 text-xs sm:text-sm text-slate-300 bg-slate-800/40 px-3.5 py-2.5 rounded-lg border border-slate-800">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-sky-400 mt-1.5 shrink-0"></span>
+                                    <span>${actor}</span>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                `;
+            } 
+            else if (currentTab === 'factcheck') {
+                container.innerHTML = `
+                    <div class="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3.5 text-xs text-amber-200/90 flex items-start gap-2.5">
+                        <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+                        <p>Esta sección contrasta las narrativas falsas o sesgadas más virales en redes sociales con los hallazgos documentados por verificadores independientes.</p>
+                    </div>
+
+                    <div class="space-y-4">
+                        ${conflict.factChecks.map((fc, idx) => `
+                            <div class="bg-slate-950/80 border border-slate-800 rounded-xl overflow-hidden">
+                                <!-- Narrativa Falsa / Sesgada -->
+                                <div class="p-4 bg-rose-950/20 border-b border-slate-800/80">
+                                    <div class="flex items-center gap-1.5 text-[11px] font-mono font-semibold text-rose-400 uppercase mb-1.5">
+                                        <i data-lucide="x-circle" class="w-3.5 h-3.5"></i> Narrativa Viral / Desinformación #${idx + 1}
+                                    </div>
+                                    <p class="text-xs sm:text-sm text-slate-300 italic">"${fc.myth}"</p>
+                                </div>
+                                <!-- Evidencia Verificada -->
+                                <div class="p-4 bg-emerald-950/15">
+                                    <div class="flex items-center gap-1.5 text-[11px] font-mono font-semibold text-emerald-400 uppercase mb-1.5">
+                                        <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Verificación Basada en Evidencia
+                                    </div>
+                                    <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${fc.reality}</p>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } 
+            else if (currentTab === 'perspectives') {
+                container.innerHTML = `
+                    <!-- Perspectivas Múltiples -->
+                    <div class="space-y-3">
+                        <h3 class="text-xs font-mono uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                            <i data-lucide="scale" class="w-3.5 h-3.5"></i> Posturas de las Partes (Sin Sesgo Editorial)
+                        </h3>
+                        <p class="text-xs text-slate-400">Resumen neutral de los argumentos oficiales y objetivos declarados por cada actor:</p>
+                        
+                        <div class="space-y-3">
+                            ${conflict.perspectives.map(p => `
+                                <div class="bg-slate-950/70 border border-slate-800 p-4 rounded-xl">
+                                    <h4 class="font-semibold text-xs sm:text-sm text-white mb-1.5 flex items-center gap-2">
+                                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                        ${p.actor}
+                                    </h4>
+                                    <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${p.stance}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Fuentes de Referencia -->
+                    <div class="space-y-3 pt-2 border-t border-slate-800">
+                        <h3 class="text-xs font-mono uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+                            <i data-lucide="book-open-check" class="w-3.5 h-3.5"></i> Fuentes Verificadas Recomendadas
+                        </h3>
+                        <div class="grid gap-2">
+                            ${conflict.sources.map(src => `
+                                <a href="${src.url}" target="_blank" rel="noopener noreferrer" 
+                                   class="flex items-center justify-between p-3 rounded-lg bg-slate-800/50 hover:bg-slate-800 border border-slate-700/80 text-xs text-slate-200 transition group">
+                                    <span class="font-medium group-hover:text-sky-400 transition">${src.name}</span>
+                                    <i data-lucide="external-link" class="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-400"></i>
+                                </a>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            lucide.createIcons();
+        }
+
+        function closeDetailPanel() {
+            selectedConflictId = null;
+            document.getElementById('detail-panel').classList.add('translate-x-full');
+            renderConflicts();
+        }
+
+        // ============================================================================
+        // FILTROS, BÚSQUEDA Y CONTROLES DE INTERFAZ
+        // ============================================================================
+        function setupEventListeners() {
+            // Buscador
+            const searchInput = document.getElementById('search-input');
+            const clearBtn = document.getElementById('clear-search');
+
+            searchInput.addEventListener('input', (e) => {
+                searchQuery = e.target.value;
+                clearBtn.classList.toggle('hidden', searchQuery.length === 0);
+                renderConflicts();
+            });
+
+            // Botones de categoría
+            document.querySelectorAll('.filter-cat-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.filter-cat-btn').forEach(b => {
+                        b.classList.remove('bg-sky-500', 'text-slate-950');
+                        b.classList.add('bg-slate-800', 'text-slate-300');
+                    });
+                    btn.classList.remove('bg-slate-800', 'text-slate-300');
+                    btn.classList.add('bg-sky-500', 'text-slate-950');
+                    
+                    activeCategory = btn.getAttribute('data-cat');
+                    renderConflicts();
+                });
+            });
+
+            // Selector de intensidad
+            document.getElementById('intensity-filter').addEventListener('change', (e) => {
+                activeIntensity = e.target.value;
+                renderConflicts();
+            });
+        }
+
+        function clearSearch() {
+            const searchInput = document.getElementById('search-input');
+            searchInput.value = '';
+            searchQuery = '';
+            document.getElementById('clear-search').classList.add('hidden');
+            renderConflicts();
+        }
+
+        function resetAllFilters() {
+            clearSearch();
+            activeCategory = 'all';
+            activeIntensity = 'all';
+            document.getElementById('intensity-filter').value = 'all';
+            
+            document.querySelectorAll('.filter-cat-btn').forEach(b => {
+                b.classList.remove('bg-sky-500', 'text-slate-950');
+                b.classList.add('bg-slate-800', 'text-slate-300');
+            });
+            const allBtn = document.querySelector('[data-cat="all"]');
+            allBtn.classList.remove('bg-slate-800', 'text-slate-300');
+            allBtn.classList.add('bg-sky-500', 'text-slate-950');
+
+            renderConflicts();
+        }
+
+        function resetMapView() {
+            closeDetailPanel();
+            map.flyTo([18, 15], 2.4, { duration: 1.2 });
+        }
+
+        function updateStats() {
+            const critical = conflictsData.filter(c => c.intensity === 'Crítico').length;
+            const high = conflictsData.filter(c => c.intensity === 'Alto').length;
+            const medium = conflictsData.filter(c => c.intensity === 'Moderado').length;
+
+            document.getElementById('stat-critical').textContent = critical;
+            document.getElementById('stat-high').textContent = high;
+            document.getElementById('stat-medium').textContent = medium;
+        }
+
+        function toggleLeftSidebar() {
+            const sidebar = document.getElementById('left-sidebar');
+            const btnText = document.getElementById('mobile-toggle-text');
+            const isHidden = sidebar.classList.contains('-translate-x-full');
+            
+            if (isHidden) {
+                sidebar.classList.remove('-translate-x-full');
+                btnText.textContent = 'Ver Mapa';
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                btnText.textContent = 'Ver Lista';
+            }
+        }
+
+        function toggleModal(modalId, show) {
+            const modal = document.getElementById(modalId);
+            if (show) {
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        // Copiar ficha verificada al portapapeles de forma segura
+        function copySummaryToClipboard() {
+            const conflict = conflictsData.find(c => c.id === selectedConflictId);
+            if (!conflict) return;
+
+            const textToCopy = `OBSERVATORIO GEOPOLÍTICO (Información Verificada)\n` +
+                `Región: ${conflict.country} (${conflict.region})\n` +
+                `Categoría: ${conflict.category} | Intensidad: ${conflict.intensity}\n\n` +
+                `HECHOS VERIFICADOS:\n${conflict.summary}\n\n` +
+                `VERIFICACIÓN CONTRA DESINFORMACIÓN:\n- Bulo común: ${conflict.factChecks[0].myth}\n- Realidad verificada: ${conflict.factChecks[0].reality}\n\n` +
+                `Fuentes de referencia: ${conflict.sources.map(s => s.name).join(', ')}`;
+
+            const textArea = document.createElement("textarea");
+            textArea.value = textToCopy;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.select();
+            
+            try {
+                document.execCommand('copy');
+                showToast('Ficha objetiva copiada al portapapeles');
+            } catch (err) {
+                showToast('No se pudo copiar el texto');
+            }
+            
+            document.body.removeChild(textArea);
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
